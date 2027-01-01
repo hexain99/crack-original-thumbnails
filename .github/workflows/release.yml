@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      # Versions and changelog dates follow the Korean calendar.
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+
+      # Opens or updates the release PR while there are unreleased changes. Once that PR is merged,
+      # `released` is true until the version has a tag.
+      - id: changie
+        uses: labd/changie-release-action@059406879b04f6e073547b325fbbff9a573038e3 # v2.0.0
+        with:
+          github-token: ${{ github.token }}
+          changie-version: v1.27.0
+          pull-request-title: Release {version}
+          create-version-command: |
+            month=$(date +%Y.%-m)
+            case "$PREVIOUS_VERSION" in
+              "$month".*) micro=$((${PREVIOUS_VERSION##*.} + 1)) ;;
+              *) micro=0 ;;
+            esac
+            echo "version=$month.$micro" >> "$GITHUB_OUTPUT"
+          version-command: npm version --no-git-tag-version "$PACKAGE_VERSION"
+
+      - if: steps.changie.outputs.released == 'true'
+        run: gh release create "$VERSION" dist/*.user.js --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$NOTES_FILE"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.changie.outputs.version }}
+          NOTES_FILE: ${{ steps.changie.outputs.notes-file }}

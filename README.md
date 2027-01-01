@@ -4,6 +4,11 @@ A userscript for [Crack](https://crack.wrtn.ai) that, with the user's consent, c
 thumbnails and videos Crack serves their account for every Crack Original, and sends them to
 PostHog. Crack serves different thumbnails to different users.
 
+## Install
+
+Open [the latest release's userscript](https://github.com/hexain99/crack-original-thumbnails/releases/latest/download/crack-original-thumbnails.user.js)
+in a browser with a userscript manager. The manager then updates it from GitHub releases.
+
 ## Set up
 
 1. Run `npm ci`.
@@ -21,10 +26,25 @@ PostHog. Crack serves different thumbnails to different users.
 | `npm test` | Runs the tests. |
 | `npm run lint` | Lints with oxlint, including its type-aware rules. |
 | `npm run fmt` | Formats with oxfmt. |
+| `npm run change` | Describes a change for the changelog. |
 | `npm run check` | Runs the type check, lint, format check, and tests. |
 
-To release, raise `version` in `package.json`. The userscript's header takes its version, name, and
-description from there and from `rolldown.config.ts`.
+A build you install yourself also updates from GitHub releases, so turn off updates for it in the
+userscript manager while you develop.
+
+## Release
+
+1. With each change users should know about, run `npm run change` and commit the file it adds to
+   `.changes/unreleased`.
+2. On every push to `main`, the release workflow opens or updates a release pull request. It moves
+   those files into `CHANGELOG.md` and sets the version in `package.json`.
+3. Merge that pull request. The workflow then publishes a GitHub release with the userscript.
+
+Versions are `YYYY.M.MICRO` in Korean time, such as `2027.1.0`. `MICRO` starts at 0 each month and
+goes up by one with each release. Do not edit the version by hand.
+
+The workflow can only open the pull request while "Allow GitHub Actions to create and approve pull
+requests" is on in the repository's Settings → Actions → General.
 
 Keep `USER_ID_SALT` as it is: a new salt gives every user a new ID. The salt is readable in the
 script, so the hashed IDs are pseudonymous, not anonymous.
