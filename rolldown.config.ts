@@ -32,5 +32,5 @@ const banner = [
 export default defineConfig({
   input: 'src/main.tsx',
   platform: 'browser',
-  output: { file: `dist/${pkg.name}.user.js`, format: 'iife', banner },
+  output: { file: `dist/${pkg.name}.user.js`, format: 'iife', minify: true, postBanner: banner },
 });
