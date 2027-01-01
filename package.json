@@ -1,0 +1,23 @@
+{
+  "name": "crack-original-thumbnails",
+  "version": "1.1.0",
+  "private": true,
+  "description": "동의를 받은 뒤, 내 계정에 표시되는 크랙 오리지널 썸네일과 영상 정보를 모아 PostHog로 보냅니다.",
+  "type": "module",
+  "scripts": {
+    "build": "rolldown -c",
+    "watch": "rolldown -c --watch",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "jsx-dom": "8.1.6"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/tampermonkey": "5.5.0",
+    "rolldown": "1.6.0",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}
