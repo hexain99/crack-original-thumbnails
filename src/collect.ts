@@ -3,7 +3,13 @@ import type { ImageChecksums } from './checksum.ts';
 import { CrackError, crackGet, UserError } from './crack.ts';
 import type { CrackImage, Profile, StoryDetail, StoryPage, ThumbnailVideo } from './crack.ts';
 import { sleep } from './http.ts';
-import { buildEvents, hashUserId, sendEvents } from './posthog.ts';
+import {
+  buildEvents,
+  buildSubmittedEvent,
+  hashUserId,
+  needsSubmission,
+  sendEvents,
+} from './posthog.ts';
 
 const PARALLEL_WORKS = 6;
 
@@ -110,12 +116,23 @@ async function addMediaDetails(
   return works;
 }
 
-/** Collects every Original as the signed-in user sees it, sends it, and returns how many. */
+export async function currentUserId(signal: AbortSignal): Promise<string> {
+  return hashUserId((await crackGet<Profile>('/profiles', signal)).wrtnUid);
+}
+
+/**
+ * Collects every Original as the signed-in user sees it and sends it. Returns the user's hashed ID
+ * and how many works were sent, which is 0 when PostHog says the user does not need to submit.
+ */
 export async function collectAndSend(
   signal: AbortSignal,
   report: (text: string) => void,
-): Promise<number> {
+): Promise<{ userId: string; sent: number }> {
   const profile = await crackGet<Profile>('/profiles', signal);
+  const userId = await hashUserId(profile.wrtnUid);
+  if ((await needsSubmission(userId, signal)) === false) {
+    return { userId, sent: 0 };
+  }
   const listed = new Map<string, ListedWork>();
   await listOriginals({}, listed, signal, report);
   let adultIncluded = false;
@@ -138,7 +155,8 @@ export async function collectAndSend(
   if (profileAfter.wrtnUid !== profile.wrtnUid) {
     throw new UserError('수집 중에 계정이 바뀌어 보내지 않았어요. 다시 실행해 주세요.');
   }
-  const distinctId = await hashUserId(profile.wrtnUid);
-  await sendEvents(buildEvents(distinctId, works, adultIncluded), signal);
-  return works.length;
+  await sendEvents(buildEvents(userId, works, adultIncluded), signal);
+  // Sent last, so a run that fails partway leaves the user still needing to submit.
+  await sendEvents([buildSubmittedEvent(userId)], signal);
+  return { userId, sent: works.length };
 }

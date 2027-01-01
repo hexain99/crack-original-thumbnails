@@ -10,7 +10,8 @@ PostHog. Crack serves different thumbnails to different users.
 2. In `src/config.ts`, set `POSTHOG_TOKEN` to the project token, and `POSTHOG_HOST` to the project's
    managed reverse proxy, or to `https://us.i.posthog.com` or `https://eu.i.posthog.com` without one.
 3. In the PostHog project settings, turn on "Discard client IP data".
-4. Run `npm run build`, and install `dist/crack-original-thumbnails.user.js` in a userscript manager.
+4. In PostHog, create the `needs-submission` feature flag described below.
+5. Run `npm run build`, and install `dist/crack-original-thumbnails.user.js` in a userscript manager.
 
 | Command | What it does |
 | --- | --- |
@@ -29,6 +30,25 @@ Keep `USER_ID_SALT` as it is: a new salt gives every user a new ID. The salt is 
 script, so the hashed IDs are pseudonymous, not anonymous.
 
 Update the consent text in `src/main.tsx` whenever the script sends something new.
+
+## Who is asked to submit
+
+Users are identified by the salted hash of their Crack user ID, which is their PostHog distinct ID.
+After a complete submission, the script sets `last_submitted_at` on their person profile. The
+`needs-submission` feature flag (`SUBMISSION_FLAG` in `src/config.ts`) decides who needs to submit,
+so you can change that in PostHog without a new release. It has two condition sets, each at 100%:
+
+- `last_submitted_at` is not set: the user has never submitted.
+- `last_submitted_at` is before `-30d`: the user last submitted more than 30 days ago.
+
+| The account on this browser | When Crack loads |
+| --- | --- |
+| Has not answered | Asks for consent without contacting PostHog. Checks the flag after consent, and sends nothing if it is off. |
+| Submitted | Checks the flag, from an hour after the submission, and asks for consent again only if it is on. |
+| Declined | Does nothing. The userscript menu still works. |
+
+If PostHog returns no value for the flag, a user who just agreed submits, and a user who already
+submitted is not asked again.
 
 ## Data
 

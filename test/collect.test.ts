@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { collectAndSend } from '../src/collect.ts';
 import type { Work } from '../src/collect.ts';
-import { POSTHOG_HOST } from '../src/config.ts';
+import { POSTHOG_HOST, SUBMISSION_FLAG } from '../src/config.ts';
 
 const MD5 = '0123456789abcdef0123456789abcdef';
 const IMAGE = 'https://cdn.test/a_origin.webp';
@@ -18,9 +18,10 @@ const story = (id: string) => ({
 });
 
 interface SentEvent {
+  event: string;
   uuid: string;
   distinct_id: string;
-  properties: { adult_included: boolean; works: Array<Work> };
+  properties: { adult_included: boolean; works: Array<Work>; $set?: object };
 }
 
 let batches: Array<Array<SentEvent>>;
@@ -29,10 +30,14 @@ let routes: {
   list: (query: URLSearchParams) => Response;
   detail: (id: string) => Response;
   capture: (batch: Array<SentEvent>) => Response;
+  flags: (distinctId: string) => Response;
 };
 
 const capture = (result: (index: number) => string) => (batch: Array<SentEvent>) =>
   json({ results: Object.fromEntries(batch.map((e, i) => [e.uuid, { result: result(i) }])) });
+
+const flag = (enabled: boolean) =>
+  json({ flags: { [SUBMISSION_FLAG]: { enabled } }, errorsWhileComputingFlags: false });
 
 const run = () => collectAndSend(new AbortController().signal, () => {});
 
@@ -45,6 +50,7 @@ beforeEach(() => {
     list: () => json({ data: { stories: [story('one')] } }),
     detail: (id) => json({ data: story(id) }),
     capture: capture(() => 'ok'),
+    flags: () => flag(true),
   };
   vi.stubGlobal('document', { cookie: `access_token=${token(3600)}` });
   vi.stubGlobal('localStorage', { getItem: () => null });
@@ -60,6 +66,10 @@ beforeEach(() => {
   );
   vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
     const url = new URL(input);
+    if (url.origin === POSTHOG_HOST && url.pathname === '/flags/') {
+      const { distinct_id } = JSON.parse(init.body as string) as { distinct_id: string };
+      return routes.flags(distinct_id);
+    }
     if (url.origin === POSTHOG_HOST) {
       const { batch } = JSON.parse(init.body as string) as { batch: Array<SentEvent> };
       batches.push(batch);
@@ -84,9 +94,11 @@ test('sends each work with its checksums and a hashed user ID', async () => {
       ? json({ data: { stories: [story('two')] } })
       : json({ data: { stories: [story('one')], nextCursor: 'next' } });
 
-  expect(await run()).toBe(2);
+  const { userId, sent } = await run();
+  expect(sent).toBe(2);
+  expect(userId).toMatch(/^[0-9a-f]{64}$/);
   const event = batches[0]![0]!;
-  expect(event.distinct_id).toMatch(/^[0-9a-f]{64}$/);
+  expect(event.distinct_id).toBe(userId);
   expect(JSON.stringify(batches)).not.toContain('user-a');
   expect(event.properties.works).toMatchObject([
     {
@@ -96,6 +108,43 @@ test('sends each work with its checksums and a hashed user ID', async () => {
     },
     { id: 'two', profile_image: null, profile_image_md5: { origin: null, gif: null } },
   ]);
+});
+
+test('looks the user up by hashed ID and sends nothing when they need not submit', async () => {
+  const lookedUp: Array<string> = [];
+  routes.flags = (distinctId) => {
+    lookedUp.push(distinctId);
+    return flag(false);
+  };
+
+  const { userId, sent } = await run();
+  expect(userId).toMatch(/^[0-9a-f]{64}$/);
+  expect(lookedUp).toEqual([userId]);
+  expect(sent).toBe(0);
+  expect(batches).toEqual([]);
+});
+
+test('still sends when PostHog has no answer', async () => {
+  routes.flags = () => json({ flags: {}, errorsWhileComputingFlags: false });
+
+  expect((await run()).sent).toBe(1);
+});
+
+test('marks the user as submitted only after every work is stored', async () => {
+  const { userId } = await run();
+  expect(batches.map((batch) => batch.map((e) => e.event))).toEqual([
+    ['crack_original_thumbnails'],
+    ['$set'],
+  ]);
+  expect(batches[1]![0]).toMatchObject({
+    distinct_id: userId,
+    properties: { $set: { last_submitted_at: expect.any(String) as string } },
+  });
+
+  batches = [];
+  routes.capture = capture(() => 'drop');
+  await expect(run()).rejects.toThrow('dropped');
+  expect(batches.flat().map((e) => e.event)).toEqual(['crack_original_thumbnails']);
 });
 
 test('reports a video as shown only when it has renditions', async () => {
@@ -142,7 +191,7 @@ test('still sends the rest when Crack refuses the adult list', async () => {
   const list = routes.list;
   routes.list = (query) => (query.has('isAdultOnly') ? json({}, 403) : list(query));
 
-  expect(await run()).toBe(1);
+  expect((await run()).sent).toBe(1);
   expect(batches[0]![0]!.properties.adult_included).toBe(false);
 });
 
@@ -152,7 +201,7 @@ test('resends only the events PostHog asks to retry', async () => {
   routes.capture = (batch) =>
     capture((index) => (batches.length === 1 && index === 1 ? 'retry' : 'ok'))(batch);
 
-  expect(await run()).toBe(150);
-  expect(batches.map((batch) => batch.length)).toEqual([2, 1]);
+  expect((await run()).sent).toBe(150);
+  expect(batches.map((batch) => batch.length)).toEqual([2, 1, 1]);
   expect(batches[1]![0]!.uuid).toBe(batches[0]![1]!.uuid);
 });
