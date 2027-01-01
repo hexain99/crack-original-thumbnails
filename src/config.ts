@@ -1,4 +1,4 @@
-export const POSTHOG_HOST = 'https://us.i.posthog.com';
+export const POSTHOG_HOST = 'https://0c99bf6ee2fc.hyperthymesia.cc';
 // The project token from PostHog's project settings. It is public: it can only send events.
 export const POSTHOG_TOKEN = 'phc_BtbFGzUQfWapCxGNdoYu8NPV6KtWJzjphN28gnXDqv4f';
 

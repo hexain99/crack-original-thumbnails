@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { collectAndSend } from '../src/collect.ts';
 import type { Work } from '../src/collect.ts';
+import { POSTHOG_HOST } from '../src/config.ts';
 
 const MD5 = '0123456789abcdef0123456789abcdef';
 const IMAGE = 'https://cdn.test/a_origin.webp';
@@ -59,7 +60,7 @@ beforeEach(() => {
   );
   vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
     const url = new URL(input);
-    if (url.hostname.endsWith('posthog.com')) {
+    if (url.origin === POSTHOG_HOST) {
       const { batch } = JSON.parse(init.body as string) as { batch: Array<SentEvent> };
       batches.push(batch);
       return routes.capture(batch);

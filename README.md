@@ -7,8 +7,8 @@ PostHog. Crack serves different thumbnails to different users.
 ## Set up
 
 1. Run `npm ci`.
-2. In `src/config.ts`, set `POSTHOG_TOKEN` to the project token, and `POSTHOG_HOST` to
-   `https://eu.i.posthog.com` for an EU Cloud project.
+2. In `src/config.ts`, set `POSTHOG_TOKEN` to the project token, and `POSTHOG_HOST` to the project's
+   managed reverse proxy, or to `https://us.i.posthog.com` or `https://eu.i.posthog.com` without one.
 3. In the PostHog project settings, turn on "Discard client IP data".
 4. Run `npm run build`, and install `dist/crack-original-thumbnails.user.js` in a userscript manager.
 
