@@ -1,6 +1,6 @@
 {
   "name": "crack-original-thumbnails",
-  "version": "1.1.0",
+  "version": "2027.1.0",
   "private": true,
   "description": "동의를 받은 뒤, 내 계정에 표시되는 크랙 오리지널 썸네일과 영상 정보를 모아 PostHog로 보냅니다.",
   "type": "module",
