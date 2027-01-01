@@ -2,7 +2,6 @@ import { imageChecksums } from './checksum.ts';
 import type { ImageChecksums } from './checksum.ts';
 import { CrackError, crackGet, UserError } from './crack.ts';
 import type { CrackImage, Profile, StoryDetail, StoryPage, ThumbnailVideo } from './crack.ts';
-import { sleep } from './http.ts';
 import {
   buildEvents,
   buildSubmittedEvent,
@@ -11,7 +10,7 @@ import {
   sendEvents,
 } from './posthog.ts';
 
-const PARALLEL_WORKS = 6;
+const PARALLEL_WORKS = 12;
 
 interface ListedWork {
   id: string;
@@ -61,7 +60,6 @@ async function listOriginals(
     }
     report(`오리지널 작품 ${count(works.size)}개 확인`);
     cursor = page.stories.length ? page.nextCursor : undefined;
-    await sleep(200);
   } while (cursor);
 }
 
@@ -134,19 +132,25 @@ export async function collectAndSend(
     return { userId, sent: 0 };
   }
   const listed = new Map<string, ListedWork>();
-  await listOriginals({}, listed, signal, report);
-  let adultIncluded = false;
-  if (profile.isSafetyFilterEnabled === false) {
+  const listAdult = async () => {
+    if (profile.isSafetyFilterEnabled !== false) {
+      return false;
+    }
     try {
       await listOriginals({ isAdultOnly: 'true' }, listed, signal, report);
-      adultIncluded = true;
+      return true;
     } catch (error) {
       // Crack refuses the adult list to accounts it does not show adult works to.
-      if (!(error instanceof CrackError && error.status === 403)) {
-        throw error;
+      if (error instanceof CrackError && error.status === 403) {
+        return false;
       }
+      throw error;
     }
-  }
+  };
+  const [adultIncluded] = await Promise.all([
+    listAdult(),
+    listOriginals({}, listed, signal, report),
+  ]);
   if (!listed.size) {
     throw new Error('Crack returned no Originals');
   }
