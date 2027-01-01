@@ -1,6 +1,6 @@
 export const POSTHOG_HOST = 'https://us.i.posthog.com';
 // The project token from PostHog's project settings. It is public: it can only send events.
-export const POSTHOG_TOKEN = '';
+export const POSTHOG_TOKEN = 'phc_BtbFGzUQfWapCxGNdoYu8NPV6KtWJzjphN28gnXDqv4f';
 
 // Changing the salt gives every user a new ID, so earlier and later data no longer match.
 export const USER_ID_SALT = 'b623657d2579200801264fb049fc565e';
