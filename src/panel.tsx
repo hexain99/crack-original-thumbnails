@@ -1,4 +1,4 @@
-import type { ReactNode } from 'jsx-dom';
+import type { ReactNode } from 'jsx-dom/min';
 
 const STYLE = `
   :host { all: initial; }

@@ -6,7 +6,7 @@
     "moduleResolution": "Bundler",
     "types": ["node", "tampermonkey"],
     "jsx": "react-jsx",
-    "jsxImportSource": "jsx-dom",
+    "jsxImportSource": "jsx-dom/min",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
