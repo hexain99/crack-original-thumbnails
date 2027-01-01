@@ -1,4 +1,5 @@
-import { imageChecksums, type ImageChecksums } from './checksum.ts';
+import { imageChecksums } from './checksum.ts';
+import type { ImageChecksums } from './checksum.ts';
 import { CrackError, crackGet, UserError } from './crack.ts';
 import type { CrackImage, Profile, StoryDetail, StoryPage, ThumbnailVideo } from './crack.ts';
 import { sleep } from './http.ts';
@@ -38,7 +39,9 @@ async function listOriginals(
   let cursor: string | null | undefined;
   do {
     const query = new URLSearchParams({ isOriginal: 'true', limit: '50', ...filter });
-    if (cursor) query.set('cursor', cursor);
+    if (cursor) {
+      query.set('cursor', cursor);
+    }
     const page = await crackGet<StoryPage>(`/stories?${query}`, signal);
     for (const story of page.stories) {
       works.set(story._id, {
@@ -71,17 +74,19 @@ async function workVideo(workId: string, signal: AbortSignal): Promise<WorkVideo
 }
 
 async function addMediaDetails(
-  listed: ListedWork[],
+  listed: Array<ListedWork>,
   signal: AbortSignal,
   report: (text: string) => void,
-): Promise<Work[]> {
-  const works: Work[] = [];
+): Promise<Array<Work>> {
+  const works: Array<Work> = [];
   const queue = listed.entries();
   let done = 0;
   let failed = false;
   const worker = async () => {
     for (const [index, work] of queue) {
-      if (failed) return;
+      if (failed) {
+        return;
+      }
       try {
         const [video, portraitMd5, profileMd5] = await Promise.all([
           workVideo(work.id, signal),
@@ -120,10 +125,14 @@ export async function collectAndSend(
       adultIncluded = true;
     } catch (error) {
       // Crack refuses the adult list to accounts it does not show adult works to.
-      if (!(error instanceof CrackError && error.status === 403)) throw error;
+      if (!(error instanceof CrackError && error.status === 403)) {
+        throw error;
+      }
     }
   }
-  if (!listed.size) throw new Error('Crack returned no Originals');
+  if (!listed.size) {
+    throw new Error('Crack returned no Originals');
+  }
   const works = await addMediaDetails([...listed.values()], signal, report);
   const profileAfter = await crackGet<Profile>('/profiles', signal);
   if (profileAfter.wrtnUid !== profile.wrtnUid) {

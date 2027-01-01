@@ -8,15 +8,23 @@
     "build": "rolldown -c",
     "watch": "rolldown -c --watch",
     "typecheck": "tsc",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "oxlint",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "check": "npm run typecheck && npm run lint && npm run fmt:check && npm test"
   },
   "dependencies": {
     "jsx-dom": "8.1.6"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "0.4.0",
     "@types/node": "26.6.12",
     "@types/tampermonkey": "5.5.0",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
     "rolldown": "1.6.0",
+    "tsrs": "7.1.0",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }

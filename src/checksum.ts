@@ -23,11 +23,15 @@ function readHeaders(url: string): Promise<string> {
 
 /** Reads a file's MD5 from its ETag, which needs no download. Null when it cannot be read. */
 async function md5(url: string | undefined, signal: AbortSignal): Promise<string | null> {
-  if (!url) return null;
+  if (!url) {
+    return null;
+  }
   for (let attempt = 1; attempt <= 2; attempt++) {
     signal.throwIfAborted();
     const hash = (await readHeaders(url)).match(/^etag:\s*"([0-9a-f]{32})"/im)?.[1];
-    if (hash) return hash;
+    if (hash) {
+      return hash;
+    }
   }
   return null;
 }

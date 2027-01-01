@@ -7,7 +7,7 @@ let running = false;
 async function start(): Promise<void> {
   running = true;
   const controller = new AbortController();
-  const status = <p role="status">계정을 확인하고 있어요…</p>;
+  const status = <output>계정을 확인하고 있어요…</output>;
   showPanel(
     '썸네일을 모으고 있어요',
     <>
@@ -43,7 +43,7 @@ async function start(): Promise<void> {
       </p>,
       [
         { label: '닫기', onClick: closePanel },
-        { label: '다시 시도', onClick: start, primary: true },
+        { label: '다시 시도', onClick: () => void start(), primary: true },
       ],
     );
   } finally {
@@ -57,7 +57,9 @@ function decline(): void {
 }
 
 function askForConsent(): void {
-  if (running) return;
+  if (running) {
+    return;
+  }
   showPanel(
     '크랙 오리지널 썸네일 수집에 참여할까요?',
     <>
@@ -83,10 +85,12 @@ function askForConsent(): void {
     </>,
     [
       { label: '참여 안 함', onClick: decline },
-      { label: '동의하고 보내기', onClick: start, primary: true },
+      { label: '동의하고 보내기', onClick: () => void start(), primary: true },
     ],
   );
 }
 
 GM_registerMenuCommand('썸네일 수집 실행', askForConsent);
-if (!GM_getValue('answer') && hasSession()) askForConsent();
+if (!GM_getValue('answer') && hasSession()) {
+  askForConsent();
+}

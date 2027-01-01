@@ -6,7 +6,7 @@ if (!POSTHOG_TOKEN.startsWith('phc_')) {
   throw new Error('Set POSTHOG_TOKEN in src/config.ts to your PostHog project token (phc_…).');
 }
 
-const metadata: [key: string, value?: string][] = [
+const metadata: Array<[key: string, value?: string]> = [
   ['name', '크랙 오리지널 썸네일 수집'],
   ['namespace', pkg.name],
   ['version', pkg.version],

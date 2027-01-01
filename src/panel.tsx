@@ -2,8 +2,8 @@ import type { ReactNode } from 'jsx-dom/min';
 
 const STYLE = `
   :host { all: initial; }
-  section {
-    position: fixed; right: 20px; bottom: 20px; z-index: 2147483647; box-sizing: border-box;
+  dialog {
+    position: fixed; inset: auto 20px 20px auto; margin: 0; z-index: 2147483647; box-sizing: border-box;
     width: min(380px, calc(100vw - 40px)); max-height: calc(100vh - 40px); overflow-y: auto;
     padding: 20px; border: 1px solid #3a3a3e; border-radius: 14px; background: #1c1c1f;
     color: #f2f2f3; box-shadow: 0 12px 40px rgb(0 0 0 / .45);
@@ -11,7 +11,7 @@ const STYLE = `
     word-break: keep-all;
   }
   h2 { margin: 0 0 8px; font-size: 16px; }
-  p { margin: 0 0 10px; }
+  p, output { display: block; margin: 0 0 10px; }
   ul { margin: 0 0 12px; padding-left: 18px; color: #c9c9ce; font-size: 13px; }
   li { margin-bottom: 4px; }
   div { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
@@ -31,15 +31,15 @@ interface Action {
   primary?: boolean;
 }
 
-const host = (<div />) as HTMLDivElement;
+const host = document.createElement('div');
 const root = host.attachShadow({ mode: 'closed' });
 
 export const closePanel = () => host.remove();
 
-export function showPanel(title: string, body: ReactNode, actions: Action[]): void {
+export function showPanel(title: string, body: ReactNode, actions: Array<Action>): void {
   root.replaceChildren(
     <style>{STYLE}</style>,
-    <section role="dialog" aria-label={title}>
+    <dialog open aria-label={title}>
       <h2>{title}</h2>
       {body}
       <div>
@@ -49,7 +49,7 @@ export function showPanel(title: string, body: ReactNode, actions: Action[]): vo
           </button>
         ))}
       </div>
-    </section>,
+    </dialog>,
   );
   document.body.append(host);
 }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { collectAndSend } from '../src/collect.ts';
+import type { Work } from '../src/collect.ts';
 
 const MD5 = '0123456789abcdef0123456789abcdef';
 const IMAGE = 'https://cdn.test/a_origin.webp';
@@ -18,18 +19,18 @@ const story = (id: string) => ({
 interface SentEvent {
   uuid: string;
   distinct_id: string;
-  properties: { adult_included: boolean; works: Record<string, unknown>[] };
+  properties: { adult_included: boolean; works: Array<Work> };
 }
 
-let batches: SentEvent[][];
+let batches: Array<Array<SentEvent>>;
 let routes: {
   profile: () => Response;
   list: (query: URLSearchParams) => Response;
   detail: (id: string) => Response;
-  capture: (batch: SentEvent[]) => Response;
+  capture: (batch: Array<SentEvent>) => Response;
 };
 
-const capture = (result: (index: number) => string) => (batch: SentEvent[]) =>
+const capture = (result: (index: number) => string) => (batch: Array<SentEvent>) =>
   json({ results: Object.fromEntries(batch.map((e, i) => [e.uuid, { result: result(i) }])) });
 
 const run = () => collectAndSend(new AbortController().signal, () => {});
@@ -48,21 +49,28 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: () => null });
   vi.stubGlobal('GM_info', { script: { version: '0.0.0' } });
   vi.stubGlobal('GM_xmlhttpRequest', (details: Tampermonkey.Request) =>
-    details.onload?.call(undefined as never, {
-      status: 200,
-      responseHeaders: `content-type: image/webp\r\nETag: "${MD5}"\r\n`,
-    } as Tampermonkey.Response<object>),
+    details.onload?.call(
+      undefined as never,
+      {
+        status: 200,
+        responseHeaders: `content-type: image/webp\r\nETag: "${MD5}"\r\n`,
+      } as Tampermonkey.Response<object>,
+    ),
   );
   vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
     const url = new URL(input);
     if (url.hostname.endsWith('posthog.com')) {
-      const { batch } = JSON.parse(init.body as string) as { batch: SentEvent[] };
+      const { batch } = JSON.parse(init.body as string) as { batch: Array<SentEvent> };
       batches.push(batch);
       return routes.capture(batch);
     }
     const path = url.pathname.replace('/crack-api', '');
-    if (path === '/profiles') return routes.profile();
-    if (path === '/stories') return routes.list(url.searchParams);
+    if (path === '/profiles') {
+      return routes.profile();
+    }
+    if (path === '/stories') {
+      return routes.list(url.searchParams);
+    }
     return routes.detail(path.replace('/stories/', ''));
   });
 });
@@ -80,7 +88,11 @@ test('sends each work with its checksums and a hashed user ID', async () => {
   expect(event.distinct_id).toMatch(/^[0-9a-f]{64}$/);
   expect(JSON.stringify(batches)).not.toContain('user-a');
   expect(event.properties.works).toMatchObject([
-    { id: 'one', portrait_image: { origin: IMAGE }, portrait_image_md5: { origin: MD5, gif: null } },
+    {
+      id: 'one',
+      portrait_image: { origin: IMAGE },
+      portrait_image_md5: { origin: MD5, gif: null },
+    },
     { id: 'two', profile_image: null, profile_image_md5: { origin: null, gif: null } },
   ]);
 });
@@ -89,7 +101,8 @@ test('reports a video as shown only when it has renditions', async () => {
   const video = { durationMs: 1, thumbnailUrl: 'p', renditions: [{ name: '720p', url: 'v' }] };
   const details: Record<string, () => Response> = {
     plays: () => json({ data: { ...story('plays'), thumbnailVideo: video } }),
-    empty: () => json({ data: { ...story('empty'), thumbnailVideo: { ...video, renditions: [] } } }),
+    empty: () =>
+      json({ data: { ...story('empty'), thumbnailVideo: { ...video, renditions: [] } } }),
     none: () => json({ data: story('none') }),
     removed: () => json({}, 404),
   };

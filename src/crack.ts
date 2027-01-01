@@ -14,7 +14,7 @@ export interface CrackImage {
 export interface ThumbnailVideo {
   durationMs: number;
   thumbnailUrl: string;
-  renditions: { name: string; url: string }[];
+  renditions: Array<{ name: string; url: string }>;
 }
 
 export interface Story {
@@ -27,7 +27,7 @@ export interface Story {
 }
 
 export interface StoryPage {
-  stories: Story[];
+  stories: Array<Story>;
   nextCursor?: string | null;
 }
 
@@ -66,21 +66,24 @@ function accessToken(): string {
   const payload = token?.split('.')[1];
   if (token && payload) {
     try {
-      const { exp } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
-      if (exp * 1000 > Date.now()) return token;
+      const { exp } = JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/'))) as {
+        exp: number;
+      };
+      if (exp * 1000 > Date.now()) {
+        return token;
+      }
     } catch {
       // Unreadable: handled like an expired token.
     }
   }
-  throw new UserError(
-    '로그인이 만료됐어요. 페이지를 새로고침하고 로그인한 뒤 다시 실행해 주세요.',
-  );
+  throw new UserError('로그인이 만료됐어요. 페이지를 새로고침하고 로그인한 뒤 다시 실행해 주세요.');
 }
 
 function mixpanelDeviceId(): string | undefined {
   const name = document.cookie.match(/(?:^|; )(mp_[^=]+_mixpanel)=/)?.[1];
   try {
-    return JSON.parse((name && cookie(name)) || '{}').$device_id;
+    const { $device_id } = JSON.parse((name && cookie(name)) || '{}') as { $device_id?: string };
+    return $device_id;
   } catch {
     return undefined;
   }
@@ -106,6 +109,8 @@ export async function crackGet<T>(path: string, signal: AbortSignal): Promise<T>
   if (response.status === 401) {
     throw new UserError('로그인을 확인하지 못했어요. 다시 로그인한 뒤 실행해 주세요.');
   }
-  if (!response.ok) throw new CrackError(response.status, path);
+  if (!response.ok) {
+    throw new CrackError(response.status, path);
+  }
   return ((await response.json()) as { data: T }).data;
 }

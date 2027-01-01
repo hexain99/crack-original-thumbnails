@@ -18,6 +18,9 @@ PostHog. Crack serves different thumbnails to different users.
 | `npm run watch` | Rebuilds on every change. |
 | `npm run typecheck` | Checks the types. |
 | `npm test` | Runs the tests. |
+| `npm run lint` | Lints with oxlint, including its type-aware rules. |
+| `npm run fmt` | Formats with oxfmt. |
+| `npm run check` | Runs the type check, lint, format check, and tests. |
 
 To release, raise `version` in `package.json`. The userscript's header takes its version, name, and
 description from there and from `rolldown.config.ts`.
